@@ -1,0 +1,93 @@
+Option Explicit
+Sub PrepareUrID()
+    ' Лист шаблона (ID_template) для временного импорта csv файла
+    Dim ws As Worksheet
+    ' Путь к выбранному csv файлу
+    Dim csvFile As Variant
+    ' Последняя заполненная строка
+    Dim lastRow As Long
+    ' Путь сохранения итогового ID.xlsx
+    Dim savePath As String
+    ' Книга которая будет сохранена как ID.xslx
+    Dim wbOut As Workbook
+
+    Set ws = ThisWorkbook.Worksheets("Лист1")
+
+    Application.ScreenUpdating = False
+    Application.DisplayAlerts = False
+
+    ' Выбор csv файла
+    csvFile = Application.GetOpenFilename( _
+        "CSV Files (.csv),.csv", _
+        , _
+        "Выберите CSV файл")
+    If csvFile = False Then Exit Sub
+    ' Проверка расширения файла
+    If LCase(Right(csvFile, 4)) <> ".csv" Then
+        MsgBox "Необходимо выбрать файл формата csv.", vbCritical
+        GoTo Finalization
+    End If
+
+    ' Импорт данных
+
+    ws.Cells.Clear
+    With ws.QueryTables.Add(Connection:="TEXT;" & csvFile, Destination:=ws.Range("A1"))
+        .TextFileParseType = xlDelimited
+        .TextFileSemicolonDelimiter = True
+        ' Первые два столбца как текст
+        .TextFileColumnDataTypes = Array(2, 2)
+        .AdjustColumnWidth = False
+        .Refresh BackgroundQuery:=False
+        .Delete
+    End With
+    ' Последняя строка
+    lastRow = ws.Cells(ws.Rows.Count, "A").End(xlUp).Row
+
+    ' Проверка структуры данных
+    ' Есть ли строки данных кроме заголовка
+    If lastRow < 2 Then
+        MsgBox "Файл не содержит данных.", vbCritical
+        GoTo Finalization
+        End If
+    ' Проверка заголовка первого столбца
+    If Trim(ws.Range("A1").Value) <> "Номер счета" Then
+        MsgBox "Ожидался заголовок 'Номер счета' в столбце A.", vbCritical
+        GoTo Finalization
+    End If
+    ' Проверка заголовка второго столбца
+    If UCase(Trim(ws.Range("B1").Value)) <> "ID" Then
+        MsgBox "Ожидался заголовок 'ID' в столбце B.", vbCritical
+        GoTo Finalization
+    End If
+
+    ' Создание итогового файла
+    savePath = ThisWorkbook.Path & "\ID.xlsx"
+    ' Удаляем старый ID.xlsx если существует
+    On Error Resume Next
+    Kill savePath
+    On Error GoTo 0
+    Set wbOut = Workbooks.Add
+
+    ' Перенос данных в новую книгу
+    On Error Resume Next
+    wbOut.Worksheets(1).Name = "Лист1"
+    On Error GoTo 0
+    ws.Range("A1:B" & lastRow).Copy
+    wbOut.Worksheets(1).Range("A1").PasteSpecial xlPasteValues
+    Application.CutCopyMode = False
+
+    ' Создание именованной области
+
+    wbOut.Names.Add Name:="D", RefersTo:="=Лист1!$A$1:$B$" & lastRow
+
+    ' Сохранение итогового файла
+    wbOut.SaveAs Filename:=savePath, FileFormat:=xlOpenXMLWorkbook
+    wbOut.Close False
+
+    ' Успех
+    MsgBox "Готово." & vbCrLf & "Строк данных: " & (lastRow - 1) & vbCrLf _
+        & "Создан файл:" & vbCrLf & savePath, vbInformation
+Finalization:
+    Application.DisplayAlerts = True
+    Application.ScreenUpdating = True
+End Sub
