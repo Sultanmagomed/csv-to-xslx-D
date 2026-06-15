@@ -67,6 +67,9 @@ Sub PrepareUrID()
     Kill savePath
     On Error GoTo 0
     Set wbOut = Workbooks.Add
+    Do While wbOut.Worksheets.Count > 1
+        wbOut.Worksheets(wbOut.Worksheets.Count).Delete
+    Loop
 
     ' Перенос данных в новую книгу
     On Error Resume Next
